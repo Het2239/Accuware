@@ -1,0 +1,211 @@
+accuware_db=#      
+CREATE TABLE category (
+    cat_id    SERIAL PRIMARY KEY,
+    name      VARCHAR(100) NOT NULL UNIQUE
+);
+CREATE TABLE
+accuware_db=# CREATE TABLE product (
+    pid        SERIAL PRIMARY KEY,
+    cat_id     INT NOT NULL REFERENCES category(cat_id),
+    name       VARCHAR(100) NOT NULL,
+    brand      VARCHAR(100),
+    hsn_code   VARCHAR(20),
+    unit       VARCHAR(20) NOT NULL
+);
+CREATE TABLE
+accuware_db=# CREATE TABLE batch (
+    batch_id        SERIAL PRIMARY KEY,
+    pid             INT NOT NULL REFERENCES product(pid),
+    expiry_date     DATE NOT NULL,
+    mrp             DECIMAL(10,2) NOT NULL CHECK (mrp > 0),
+    weight          DECIMAL(10,3),
+    purchase_price  DECIMAL(10,2) NOT NULL CHECK (purchase_price > 0),
+    selling_price   DECIMAL(10,2) NOT NULL CHECK (selling_price > 0),
+    UNIQUE (pid, expiry_date, mrp, purchase_price, selling_price)
+);
+CREATE TABLE
+accuware_db=# CREATE TABLE firm (
+    firm_id   SERIAL PRIMARY KEY,
+    name      VARCHAR(150) NOT NULL,
+    gstin     VARCHAR(15) UNIQUE,
+    pan       VARCHAR(10) UNIQUE,
+    phone     VARCHAR(15),
+    email     VARCHAR(100),
+    address   TEXT
+);
+CREATE TABLE
+accuware_db=# CREATE TABLE staff (
+    staff_id       SERIAL PRIMARY KEY,
+    name           VARCHAR(100) NOT NULL,
+    phone          VARCHAR(15),
+    dob            DATE,
+    email          VARCHAR(100) UNIQUE,
+    username       VARCHAR(50) NOT NULL UNIQUE,
+    password_hash  VARCHAR(255) NOT NULL
+);
+CREATE TABLE
+accuware_db=# CREATE TABLE staff_firm (
+    staff_id     INT NOT NULL REFERENCES staff(staff_id),
+    firm_id      INT NOT NULL REFERENCES firm(firm_id),
+    position     VARCHAR(50) NOT NULL,
+    joined_date  DATE NOT NULL,
+    is_active    BOOLEAN NOT NULL DEFAULT TRUE,
+    PRIMARY KEY (staff_id, firm_id)
+);
+CREATE TABLE
+accuware_db=# CREATE TABLE customer (
+    cust_id   SERIAL PRIMARY KEY,
+    name      VARCHAR(100) NOT NULL,
+    phone     VARCHAR(15),
+    email     VARCHAR(100),
+    address   TEXT,
+    gstin     VARCHAR(15)
+);
+CREATE TABLE
+accuware_db=# CREATE TABLE supplier (
+    supplier_id  SERIAL PRIMARY KEY,
+    name         VARCHAR(100) NOT NULL,
+    phone        VARCHAR(15),
+    email        VARCHAR(100),
+    address      TEXT,
+    gstin        VARCHAR(15)
+);
+CREATE TABLE
+accuware_db=# CREATE TABLE payment (
+    payment_id    SERIAL PRIMARY KEY,
+    total_amount  DECIMAL(12,2) NOT NULL CHECK (total_amount > 0),
+    amount_paid   DECIMAL(12,2) NOT NULL DEFAULT 0,
+    status        VARCHAR(20) NOT NULL DEFAULT 'pending'
+                  CHECK (status IN ('pending','partial','paid','cancelled')),
+    payment_mode  VARCHAR(20) NOT NULL
+                  CHECK (payment_mode IN ('full','installment')),
+    due_date      DATE,
+    issue_date    DATE NOT NULL DEFAULT CURRENT_DATE,
+    description   TEXT,
+    payer_type    VARCHAR(20) NOT NULL
+                  CHECK (payer_type IN ('customer','firm')),
+    payee_type    VARCHAR(20) NOT NULL
+                  CHECK (payee_type IN ('supplier','firm'))
+);
+CREATE TABLE
+accuware_db=# CREATE TABLE payment_installment (
+    installment_id    SERIAL PRIMARY KEY,
+    payment_id        INT NOT NULL REFERENCES payment(payment_id),
+    installment_no    INT NOT NULL,
+    due_date          DATE NOT NULL,
+    expected_amount   DECIMAL(12,2) NOT NULL CHECK (expected_amount > 0),
+    status            VARCHAR(20) NOT NULL DEFAULT 'pending'
+                      CHECK (status IN ('pending','paid','overdue')),
+    UNIQUE (payment_id, installment_no)
+);
+CREATE TABLE
+accuware_db=# CREATE TABLE transaction (
+    txn_id          SERIAL PRIMARY KEY,
+    payment_id      INT NOT NULL REFERENCES payment(payment_id),
+    installment_id  INT REFERENCES payment_installment(installment_id),
+    staff_id        INT REFERENCES staff(staff_id),
+    txn_date        DATE NOT NULL DEFAULT CURRENT_DATE,
+    amount          DECIMAL(12,2) NOT NULL CHECK (amount > 0),
+    type            VARCHAR(20) NOT NULL
+                    CHECK (type IN ('upi','cash','cheque','bank_transfer')),
+    external_ref    VARCHAR(100)
+);
+CREATE TABLE
+accuware_db=# CREATE TABLE purchase (
+    purchase_id   SERIAL PRIMARY KEY,
+    supplier_id   INT NOT NULL REFERENCES supplier(supplier_id),
+    firm_id       INT NOT NULL REFERENCES firm(firm_id),
+    staff_id      INT REFERENCES staff(staff_id),
+    payment_id    INT REFERENCES payment(payment_id),
+    purchase_date DATE NOT NULL DEFAULT CURRENT_DATE
+);
+CREATE TABLE
+accuware_db=# CREATE TABLE purchase_line (
+    line_id      SERIAL PRIMARY KEY,
+    purchase_id  INT NOT NULL REFERENCES purchase(purchase_id),
+    batch_id     INT NOT NULL REFERENCES batch(batch_id),
+    qty          INT NOT NULL CHECK (qty > 0),
+    unit_price   DECIMAL(10,2) NOT NULL CHECK (unit_price > 0)
+);
+CREATE TABLE
+accuware_db=# CREATE TABLE purchase_invoice (
+    invoice_id   SERIAL PRIMARY KEY,
+    purchase_id  INT NOT NULL UNIQUE REFERENCES purchase(purchase_id),
+    payment_id   INT NOT NULL REFERENCES payment(payment_id),
+    firm_id      INT NOT NULL REFERENCES firm(firm_id),
+    staff_id     INT REFERENCES staff(staff_id)
+);
+CREATE TABLE
+accuware_db=# CREATE TABLE sale (
+    sale_id    SERIAL PRIMARY KEY,
+    cust_id    INT NOT NULL REFERENCES customer(cust_id),
+    firm_id    INT NOT NULL REFERENCES firm(firm_id),
+    staff_id   INT REFERENCES staff(staff_id),
+    payment_id INT REFERENCES payment(payment_id),
+    sale_date  DATE NOT NULL DEFAULT CURRENT_DATE
+);
+CREATE TABLE
+accuware_db=# CREATE TABLE sale_line (
+    line_id    SERIAL PRIMARY KEY,
+    sale_id    INT NOT NULL REFERENCES sale(sale_id),
+    batch_id   INT NOT NULL REFERENCES batch(batch_id),
+    qty        INT NOT NULL CHECK (qty > 0),
+    unit_price DECIMAL(10,2) NOT NULL CHECK (unit_price > 0)
+);
+CREATE TABLE
+accuware_db=# CREATE TABLE sale_invoice (
+    invoice_id  SERIAL PRIMARY KEY,
+    sale_id     INT NOT NULL UNIQUE REFERENCES sale(sale_id),
+    payment_id  INT NOT NULL REFERENCES payment(payment_id),
+    firm_id     INT NOT NULL REFERENCES firm(firm_id),
+    staff_id    INT REFERENCES staff(staff_id)
+);
+CREATE TABLE
+accuware_db=# CREATE TABLE inventory (
+    inventory_id   SERIAL PRIMARY KEY,
+    batch_id       INT NOT NULL REFERENCES batch(batch_id),
+    firm_id        INT NOT NULL REFERENCES firm(firm_id),
+    qty_available  INT NOT NULL DEFAULT 0 CHECK (qty_available >= 0),
+    qty_reserved   INT NOT NULL DEFAULT 0 CHECK (qty_reserved >= 0),
+    last_updated   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (batch_id, firm_id)
+);
+CREATE TABLE
+accuware_db=# CREATE TABLE stock_movement (
+    movement_id     SERIAL PRIMARY KEY,
+    inventory_id    INT NOT NULL REFERENCES inventory(inventory_id),
+    staff_id        INT REFERENCES staff(staff_id),
+    movement_date   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    qty             INT NOT NULL,
+    movement_type   VARCHAR(20) NOT NULL
+                    CHECK (movement_type IN
+                    ('purchase','sale','adjustment','damage','return')),
+    reference_id    INT,
+    reference_type  VARCHAR(20)
+                    CHECK (reference_type IN
+                    ('purchase','sale','manual')),
+    note            TEXT
+);
+CREATE TABLE
+accuware_db=# CREATE TABLE payment_method (
+    method_id      SERIAL PRIMARY KEY,
+    entity_type    VARCHAR(20) NOT NULL
+                   CHECK (entity_type IN ('firm','customer','supplier')),
+    entity_id      INT NOT NULL,
+    method_type    VARCHAR(20) NOT NULL
+                   CHECK (method_type IN ('upi','bank_account','cash')),
+    upi_id         VARCHAR(100),
+    account_no     VARCHAR(30),
+    ifsc_code      VARCHAR(15),
+    bank_name      VARCHAR(100),
+    account_holder VARCHAR(100),
+    is_active      BOOLEAN NOT NULL DEFAULT TRUE,
+    note           TEXT
+);
+CREATE TABLE
+accuware_db=# ALTER TABLE transaction
+    ADD COLUMN from_method_id INT REFERENCES payment_method(method_id),
+    ADD COLUMN to_method_id   INT REFERENCES payment_method(method_id);
+ALTER TABLE
+accuware_db=# ALTER TABLE transaction ADD COLUMN note TEXT;
+ALTER TABLE

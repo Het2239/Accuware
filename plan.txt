@@ -1,0 +1,54 @@
+ENTITIES
+
+CATEGORY (cat_id PK, name)
+PRODUCT (pid PK, cat_id FK, name, brand, hsn_code, unit)
+BATCH (batch_id PK, pid FK, expiry_date, mrp, weight, purchase_price, selling_price) : Candidate key: (pid, expiry_date, mrp, purchase_price, selling_price)
+FIRM (firm_id PK, name, gstin, pan, phone, email, address)
+STAFF (staff_id PK, name, phone, dob, email, username, password_hash)
+STAFF_FIRM (staff_id FK, firm_id FK, position, joined_date, is_active) : Composite PK: (staff_id, firm_id)
+CUSTOMER (cust_id PK, name, phone, email, address, gstin)
+SUPPLIER (supplier_id PK, name, phone, email, address, gstin)
+PAYMENT (payment_id PK, total_amount, amount_paid, status, payment_mode, due_date, issue_date, description, payer_type, payee_type)
+PAYMENT_INSTALLMENT (installment_id PK, payment_id FK, installment_no, due_date, expected_amount, status)
+TRANSACTION (txn_id PK, payment_id FK, installment_id FK, staff_id FK, txn_date, amount, type, external_ref)
+PURCHASE (purchase_id PK, supplier_id FK, firm_id FK, staff_id FK, payment_id FK, purchase_date)
+PURCHASE_LINE (line_id PK, purchase_id FK, batch_id FK, qty, unit_price)
+PURCHASE_INVOICE (invoice_id PK, purchase_id FK, payment_id FK, firm_id FK, staff_id FK)
+SALE (sale_id PK, cust_id FK, firm_id FK, staff_id FK, payment_id FK, sale_date)
+SALE_LINE (line_id PK, sale_id FK, batch_id FK, qty, unit_price)
+SALE_INVOICE (invoice_id PK, sale_id FK, payment_id FK, firm_id FK, staff_id FK)
+INVENTORY (inventory_id PK, batch_id FK, firm_id FK, qty_available, qty_reserved, last_updated)
+STOCK_MOVEMENT (movement_id PK, inventory_id FK, staff_id FK, movement_date, qty, movement_type, reference_id, reference_type, note)
+
+RELATIONS
+
+CATEGORY 1 — M PRODUCT (one category has many products)
+PRODUCT 1 — M BATCH (one product has many batches)
+STAFF M — M FIRM via STAFF_FIRM (one staff can belong to many firms, one firm has many staff)
+SUPPLIER 1 — M PURCHASE (one supplier fulfills many purchases)
+FIRM 1 — M PURCHASE (one firm makes many purchases)
+STAFF 1 — M PURCHASE (one staff processes many purchases)
+PURCHASE 1 — M PURCHASE_LINE (one purchase has many line items)
+BATCH 1 — M PURCHASE_LINE (one batch appears in many purchase lines)
+PURCHASE 1 — 1 PURCHASE_INVOICE (one purchase has one invoice)
+CUSTOMER 1 — M SALE (one customer places many sales)
+FIRM 1 — M SALE (one firm processes many sales)
+STAFF 1 — M SALE (one staff handles many sales)
+SALE 1 — M SALE_LINE (one sale has many line items)
+BATCH 1 — M SALE_LINE (one batch appears in many sale lines)
+SALE 1 — 1 SALE_INVOICE (one sale has one invoice)
+PAYMENT 1 — M PAYMENT_INSTALLMENT (one payment has many planned installments)
+PAYMENT 1 — M TRANSACTION (one payment is settled by many transactions)
+PAYMENT_INSTALLMENT 1 — M TRANSACTION (one installment can be settled by one or more transactions)
+STAFF 1 — M TRANSACTION (one staff verifies many transactions)
+SALE_INVOICE 1 — 1 PAYMENT (one invoice tied to one payment)
+PURCHASE_INVOICE 1 — 1 PAYMENT (one invoice tied to one payment)
+BATCH 1 — M INVENTORY (one batch tracked across many firms)
+FIRM 1 — M INVENTORY (one firm tracks many batch inventories)
+INVENTORY 1 — M STOCK_MOVEMENT (one inventory record has many movements)
+STAFF 1 — M STOCK_MOVEMENT (one staff logs many stock movements)
+
+
+PROJECT PLAN :
+
+
