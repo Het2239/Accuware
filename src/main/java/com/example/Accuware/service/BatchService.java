@@ -5,6 +5,7 @@ import com.example.Accuware.dto.BatchResponseDTO;
 import com.example.Accuware.entity.Batch;
 import com.example.Accuware.entity.Product;
 import com.example.Accuware.repository.BatchRepository;
+import com.example.Accuware.exception.ResourceNotFoundException;
 import com.example.Accuware.repository.ProductRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -22,7 +23,7 @@ public class BatchService {
 
     public BatchResponseDTO addBatch(BatchRequestDTO dto) {
         Product product = productRepository.findById(dto.getPid())
-                .orElseThrow(() -> new RuntimeException("Product not found: " + dto.getPid()));
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + dto.getPid()));
         Batch batch = new Batch();
         mapToEntity(dto, batch, product);
         return toResponse(batchRepository.save(batch));
@@ -31,9 +32,9 @@ public class BatchService {
     // only for correcting data entry mistakes — not for price changes
     public BatchResponseDTO correctBatch(Integer batchId, BatchRequestDTO dto) {
         Batch batch = batchRepository.findById(batchId)
-                .orElseThrow(() -> new RuntimeException("Batch not found: " + batchId));
+                .orElseThrow(() -> new ResourceNotFoundException("Batch not found: " + batchId));
         Product product = productRepository.findById(dto.getPid())
-                .orElseThrow(() -> new RuntimeException("Product not found: " + dto.getPid()));
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + dto.getPid()));
         mapToEntity(dto, batch, product);
         return toResponse(batchRepository.save(batch));
     }
@@ -41,7 +42,7 @@ public class BatchService {
     public BatchResponseDTO getById(Integer batchId) {
         return batchRepository.findById(batchId)
                 .map(this::toResponse)
-                .orElseThrow(() -> new RuntimeException("Batch not found: " + batchId));
+                .orElseThrow(() -> new ResourceNotFoundException("Batch not found: " + batchId));
     }
 
     public List<BatchResponseDTO> getByProduct(Integer pid) {
@@ -62,7 +63,7 @@ public class BatchService {
     // used internally by purchase service to find or create a batch
     public Batch findOrCreate(BatchRequestDTO dto) {
         Product product = productRepository.findById(dto.getPid())
-                .orElseThrow(() -> new RuntimeException("Product not found: " + dto.getPid()));
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + dto.getPid()));
 
         return batchRepository.findAll().stream()
                 .filter(b ->

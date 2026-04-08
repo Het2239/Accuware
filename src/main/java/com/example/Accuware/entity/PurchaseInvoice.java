@@ -27,4 +27,7 @@ public class PurchaseInvoice {
     @ManyToOne
     @JoinColumn(name="staff_id")
     private Staff staff;
+
+    @Column(name = "invoice_number", unique = true)
+    private String invoiceNumber;
 }

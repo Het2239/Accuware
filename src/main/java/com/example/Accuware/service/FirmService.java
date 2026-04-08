@@ -3,6 +3,7 @@ package com.example.Accuware.service;
 import com.example.Accuware.dto.FirmRequestDTO;
 import com.example.Accuware.dto.FirmResponseDTO;
 import com.example.Accuware.entity.Firm;
+import com.example.Accuware.exception.ResourceNotFoundException;
 import com.example.Accuware.repository.FirmRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -24,14 +25,14 @@ public class FirmService {
 
     public FirmResponseDTO updateFirm(Integer firmId, FirmRequestDTO dto) {
         Firm firm = firmRepository.findById(firmId)
-                .orElseThrow(() -> new RuntimeException("Firm not found: " + firmId));
+                .orElseThrow(() -> new ResourceNotFoundException("Firm not found: " + firmId));
         mapToEntity(dto, firm);
         return toResponse(firmRepository.save(firm));
     }
 
     public void deactivateFirm(Integer firmId) {
         if (!firmRepository.existsById(firmId)) {
-            throw new RuntimeException("Firm not found: " + firmId);
+            throw new ResourceNotFoundException("Firm not found: " + firmId);
         }
         // soft delete — in a real system add an 'active' flag to Firm
         // for now we just delete
@@ -41,7 +42,7 @@ public class FirmService {
     public FirmResponseDTO getById(Integer firmId) {
         return firmRepository.findById(firmId)
                 .map(this::toResponse)
-                .orElseThrow(() -> new RuntimeException("Firm not found: " + firmId));
+                .orElseThrow(() -> new ResourceNotFoundException("Firm not found: " + firmId));
     }
 
     public List<FirmResponseDTO> searchByName(String name) {

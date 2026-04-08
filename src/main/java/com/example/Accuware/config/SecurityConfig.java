@@ -12,6 +12,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
@@ -51,6 +52,15 @@ public class SecurityConfig {
                                 "/api-docs/**",
                                 "/v3/api-docs/**"
                         ).permitAll()
+                        // admin only endpoints
+                        .requestMatchers(HttpMethod.POST, "/api/staff").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/staff/*/deactivate").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/staff/access").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/staff/*/access/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/firms").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/firms/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/firms/**").hasRole("ADMIN")
+                        // everything else requires authentication
                         .anyRequest().authenticated()
                 )
                 .userDetailsService(userDetailsService)

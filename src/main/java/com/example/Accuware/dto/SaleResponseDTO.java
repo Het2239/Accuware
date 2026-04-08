@@ -2,13 +2,14 @@ package com.example.Accuware.dto;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
 import java.util.List;
 
-// dto/SaleResponseDTO.java
 @Data
 @AllArgsConstructor
+@NoArgsConstructor
 public class SaleResponseDTO {
     private Integer saleId;
     private Integer custId;
@@ -18,7 +19,9 @@ public class SaleResponseDTO {
     private Integer staffId;
     private String staffName;
     private LocalDate saleDate;
+    private String status;
     private List<SaleLineResponseDTO> lines;
-    private PaymentResponseDTO payment;     // null if not created yet
+    private PaymentResponseDTO payment;
     private Integer invoiceId;
+    private String invoiceNumber;
 }

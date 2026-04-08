@@ -40,4 +40,7 @@ public class Purchase {
 
     @Column(name = "purchase_date", nullable = false)
     private LocalDate purchaseDate = LocalDate.now();
+
+    @Column(name = "status", nullable = false)
+    private String status = "active";
 }

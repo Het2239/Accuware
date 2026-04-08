@@ -25,7 +25,7 @@ public class StaffUserDetailsService implements UserDetailsService {
         return User.builder()
                 .username(staff.getUsername())
                 .password(staff.getPasswordHash())
-                .roles("STAFF")
+                .roles(staff.getRole())    // uses actual role from DB
                 .build();
     }
 }

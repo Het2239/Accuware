@@ -18,59 +18,56 @@ public class InventoryController {
 
     private final InventoryService inventoryService;
 
-    @GetMapping("/firm/{firmId}")
+    @GetMapping("/{inventoryId}")
+    public ResponseEntity<InventoryResponseDTO> getById(
+            @PathVariable Integer inventoryId,
+            @RequestParam Integer firmId) {
+        return ResponseEntity.ok(inventoryService.getById(inventoryId, firmId));
+    }
+
+    @GetMapping
     public ResponseEntity<List<InventoryResponseDTO>> getByFirm(
-            @PathVariable Integer firmId) {
-        return ResponseEntity.ok(inventoryService.getStockByFirm(firmId));
+            @RequestParam Integer firmId) {
+        return ResponseEntity.ok(inventoryService.getByFirm(firmId));
     }
 
-    @GetMapping("/batch/{batchId}/firm/{firmId}")
-    public ResponseEntity<InventoryResponseDTO> getByBatchAndFirm(
-            @PathVariable Integer batchId,
-            @PathVariable Integer firmId) {
-        return ResponseEntity.ok(
-                inventoryService.getStockByBatchAndFirm(batchId, firmId));
-    }
-
-    @GetMapping("/low-stock/{firmId}")
+    @GetMapping("/low-stock")
     public ResponseEntity<List<InventoryResponseDTO>> getLowStock(
-            @PathVariable Integer firmId,
-            @RequestParam(defaultValue = "10") Integer threshold) {
+            @RequestParam Integer firmId,
+            @RequestParam Integer threshold) {
         return ResponseEntity.ok(inventoryService.getLowStock(firmId, threshold));
-    }
-
-    @GetMapping("/expired")
-    public ResponseEntity<List<InventoryResponseDTO>> getExpired() {
-        return ResponseEntity.ok(inventoryService.getExpiredStock());
     }
 
     @PutMapping("/{inventoryId}/reserve")
     public ResponseEntity<InventoryResponseDTO> reserve(
             @PathVariable Integer inventoryId,
-            @RequestParam Integer qty) {
-        return ResponseEntity.ok(inventoryService.reserveStock(inventoryId, qty));
+            @RequestParam Integer qty,
+            @RequestParam Integer firmId) {
+        return ResponseEntity.ok(
+            inventoryService.reserveStock(inventoryId, qty, firmId));
     }
 
     @PutMapping("/{inventoryId}/release")
     public ResponseEntity<InventoryResponseDTO> release(
             @PathVariable Integer inventoryId,
-            @RequestParam Integer qty) {
+            @RequestParam Integer qty,
+            @RequestParam Integer firmId) {
         return ResponseEntity.ok(
-                inventoryService.releaseReservation(inventoryId, qty));
+            inventoryService.releaseReservation(inventoryId, qty, firmId));
     }
 
-    @GetMapping("/{inventoryId}/movements")
-    public ResponseEntity<List<StockMovementResponseDTO>> getMovements(
-            @PathVariable Integer inventoryId) {
-        return ResponseEntity.ok(
-                inventoryService.getMovementsByInventory(inventoryId));
+    @GetMapping("/expired")
+    public ResponseEntity<List<InventoryResponseDTO>> getExpired(
+            @RequestParam Integer firmId) {
+        return ResponseEntity.ok(inventoryService.getExpiredStock(firmId));
     }
 
     @GetMapping("/movements/range")
     public ResponseEntity<List<StockMovementResponseDTO>> getMovementsByRange(
+            @RequestParam Integer firmId,
             @RequestParam LocalDateTime from,
             @RequestParam LocalDateTime to) {
         return ResponseEntity.ok(
-                inventoryService.getMovementsByDateRange(from, to));
+            inventoryService.getMovementsByDateRange(from, to, firmId));
     }
 }

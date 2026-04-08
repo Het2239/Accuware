@@ -32,4 +32,6 @@ public class Sale {
 
     @Column(nullable = false)
     private LocalDate saleDate = LocalDate.now();
+    @Column(name = "status", nullable = false)
+    private String status = "active";
 }

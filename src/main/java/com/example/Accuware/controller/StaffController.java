@@ -5,6 +5,7 @@ import com.example.Accuware.dto.StaffFirmResponseDTO;
 import com.example.Accuware.dto.StaffRequestDTO;
 import com.example.Accuware.dto.StaffResponseDTO;
 import com.example.Accuware.service.StaffService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -20,14 +21,15 @@ public class StaffController {
     private final StaffService staffService;
 
     @PostMapping
-    public ResponseEntity<StaffResponseDTO> add(@RequestBody StaffRequestDTO dto) {
+    public ResponseEntity<StaffResponseDTO> add(
+            @Valid @RequestBody StaffRequestDTO dto) {
         return ResponseEntity.ok(staffService.addStaff(dto));
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<StaffResponseDTO> update(
             @PathVariable Integer id,
-            @RequestBody StaffRequestDTO dto) {
+            @Valid @RequestBody StaffRequestDTO dto) {
         return ResponseEntity.ok(staffService.updateStaff(id, dto));
     }
 
@@ -54,7 +56,8 @@ public class StaffController {
 
     // StaffFirm endpoints
     @PostMapping("/access")
-    public ResponseEntity<StaffFirmResponseDTO> addAccess(@RequestBody StaffFirmRequestDTO dto) {
+    public ResponseEntity<StaffFirmResponseDTO> addAccess(
+            @Valid @RequestBody StaffFirmRequestDTO dto) {
         return ResponseEntity.ok(staffService.addAccess(dto));
     }
 

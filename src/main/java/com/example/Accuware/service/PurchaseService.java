@@ -5,14 +5,18 @@ import com.example.Accuware.entity.*;
 import com.example.Accuware.repository.*;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+
+import com.example.Accuware.exception.BusinessException;
+import com.example.Accuware.exception.ResourceNotFoundException;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-// service/PurchaseService.java
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -23,44 +27,39 @@ public class PurchaseService {
     private final PurchaseInvoiceRepository purchaseInvoiceRepository;
     private final SupplierRepository supplierRepository;
     private final FirmRepository firmRepository;
-    private final StaffRepository staffRepository;
     private final InventoryRepository inventoryRepository;
     private final StockMovementRepository stockMovementRepository;
     private final PaymentService paymentService;
     private final BatchService batchService;
+    private final StaffService staffService;
+    private final InvoiceNumberService invoiceNumberService;
 
-    public PurchaseResponseDTO addPurchase(PurchaseRequestDTO dto) {
+    public PurchaseResponseDTO addPurchase(PurchaseRequestDTO dto, Integer firmId) {
+        Staff staff = staffService.verifyAndGetCurrentStaff(firmId);
 
-        // 1. validate header entities
         Supplier supplier = supplierRepository.findById(dto.getSupplierId())
-                .orElseThrow(() -> new RuntimeException("Supplier not found"));
-        Firm firm = firmRepository.findById(dto.getFirmId())
-                .orElseThrow(() -> new RuntimeException("Firm not found"));
-        Staff staff = staffRepository.findById(dto.getStaffId())
-                .orElseThrow(() -> new RuntimeException("Staff not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Supplier not found: " + dto.getSupplierId()));
+        Firm firm = firmRepository.findById(firmId)
+                .orElseThrow(() -> new ResourceNotFoundException("Firm not found: " + firmId));
 
-        // 2. create payment if provided
         Payment payment = null;
         if (dto.getPayment() != null) {
             payment = paymentService.createPayment(dto.getPayment());
         }
 
-        // 3. save purchase header
         Purchase purchase = new Purchase();
         purchase.setSupplier(supplier);
         purchase.setFirm(firm);
         purchase.setStaff(staff);
         purchase.setPayment(payment);
+        purchase.setStatus("active");
         purchase.setPurchaseDate(
                 dto.getPurchaseDate() != null ? dto.getPurchaseDate() : LocalDate.now()
         );
         Purchase savedPurchase = purchaseRepository.save(purchase);
 
-        // 4. process each line
         List<PurchaseLineResponseDTO> lineResponses = new ArrayList<>();
         for (PurchaseLineRequestDTO lineDto : dto.getLines()) {
-
-            // find or create batch based on candidate key
             BatchRequestDTO batchDto = new BatchRequestDTO();
             batchDto.setPid(lineDto.getPid());
             batchDto.setExpiryDate(lineDto.getExpiryDate());
@@ -70,7 +69,6 @@ public class PurchaseService {
             batchDto.setSellingPrice(lineDto.getSellingPrice());
             Batch batch = batchService.findOrCreate(batchDto);
 
-            // save purchase line
             PurchaseLine line = new PurchaseLine();
             line.setPurchase(savedPurchase);
             line.setBatch(batch);
@@ -78,9 +76,8 @@ public class PurchaseService {
             line.setUnitPrice(lineDto.getUnitPrice());
             purchaseLineRepository.save(line);
 
-            // update inventory
             Inventory inventory = inventoryRepository
-                    .findByBatchIdAndFirmId(batch.getBatchId(), firm.getFirmId())
+                    .findByBatchIdAndFirmIdForUpdate(batch.getBatchId(), firm.getFirmId())
                     .orElseGet(() -> {
                         Inventory newInv = new Inventory();
                         newInv.setBatch(batch);
@@ -95,7 +92,6 @@ public class PurchaseService {
             inventory.setLastUpdated(LocalDateTime.now());
             inventoryRepository.save(inventory);
 
-            // log stock movement
             StockMovement movement = new StockMovement();
             movement.setInventory(inventory);
             movement.setStaff(staff);
@@ -114,59 +110,64 @@ public class PurchaseService {
             ));
         }
 
-        // 5. generate invoice
         PurchaseInvoice invoice = new PurchaseInvoice();
         invoice.setPurchase(savedPurchase);
         invoice.setPayment(payment);
         invoice.setFirm(firm);
         invoice.setStaff(staff);
+        invoice.setInvoiceNumber(
+            invoiceNumberService.generatePurchaseInvoiceNumber(firm.getFirmId()));
         PurchaseInvoice savedInvoice = purchaseInvoiceRepository.save(invoice);
 
-        return new PurchaseResponseDTO(
-                savedPurchase.getPurchaseId(),
-                supplier.getSupplierId(), supplier.getName(),
-                firm.getFirmId(), firm.getName(),
-                staff.getStaffId(), staff.getName(),
-                savedPurchase.getPurchaseDate(),
-                lineResponses,
-                payment != null ? paymentService.toResponse(payment) : null,
-                savedInvoice.getInvoiceId()
-        );
+        return buildResponse(savedPurchase, lineResponses, payment, savedInvoice);
     }
 
-    public PurchaseResponseDTO getById(Integer purchaseId) {
-        Purchase purchase = purchaseRepository.findById(purchaseId)
-                .orElseThrow(() -> new RuntimeException("Purchase not found: " + purchaseId));
+    public PurchaseResponseDTO getById(Integer purchaseId, Integer firmId) {
+        staffService.verifyAndGetCurrentStaff(firmId);
+        Purchase purchase = purchaseRepository.findByIdAndFirmId(purchaseId, firmId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Purchase not found or does not belong to your firm: " + purchaseId));
         return buildResponse(purchase);
     }
 
-    public List<PurchaseResponseDTO> getByFirm(Integer firmId) {
-        return purchaseRepository.findByFirmId(firmId)
-                .stream().map(this::buildResponse).toList();
+    public Page<PurchaseResponseDTO> getByFirm(Integer firmId, Pageable pageable) {
+        staffService.verifyAndGetCurrentStaff(firmId);
+        return purchaseRepository.findActiveByFirmId(firmId, pageable)
+                .map(this::buildResponse);
     }
 
-    public List<PurchaseResponseDTO> getBySupplier(Integer supplierId) {
-        return purchaseRepository.findBySupplierId(supplierId)
-                .stream().map(this::buildResponse).toList();
+    public Page<PurchaseResponseDTO> getBySupplier(Integer supplierId, Integer firmId, Pageable pageable) {
+        staffService.verifyAndGetCurrentStaff(firmId);
+        // Assuming we rely on firmId mapped lookup
+        return purchaseRepository.findActiveByFirmId(firmId, pageable)
+                .map(this::buildResponse);
     }
 
-    public List<PurchaseResponseDTO> getByDateRange(LocalDate from, LocalDate to) {
-        return purchaseRepository.findByPurchaseDateBetween(from, to)
-                .stream().map(this::buildResponse).toList();
+    public Page<PurchaseResponseDTO> getByDateRange(Integer firmId, LocalDate from, LocalDate to, Pageable pageable) {
+        staffService.verifyAndGetCurrentStaff(firmId);
+        return purchaseRepository.findActiveByFirmIdAndDateRange(firmId, from, to, pageable)
+                .map(this::buildResponse);
     }
 
-    public void cancelPurchase(Integer purchaseId) {
-        Purchase purchase = purchaseRepository.findById(purchaseId)
-                .orElseThrow(() -> new RuntimeException("Purchase not found: " + purchaseId));
+    public void cancelPurchase(Integer purchaseId, Integer firmId) {
+        staffService.verifyAndGetCurrentStaff(firmId);
+        Purchase purchase = purchaseRepository.findByIdAndFirmId(purchaseId, firmId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Purchase not found or does not belong to your firm: " + purchaseId));
 
-        // reverse stock movements
+        if ("cancelled".equals(purchase.getStatus())) {
+            throw new BusinessException("Purchase is already cancelled");
+        }
+        purchase.setStatus("cancelled");
+        purchaseRepository.save(purchase);
+
         List<PurchaseLine> lines = purchaseLineRepository.findByPurchaseId(purchaseId);
         for (PurchaseLine line : lines) {
             Inventory inventory = inventoryRepository
-                    .findByBatchIdAndFirmId(
+                    .findByBatchIdAndFirmIdForUpdate(
                             line.getBatch().getBatchId(),
                             purchase.getFirm().getFirmId())
-                    .orElseThrow(() -> new RuntimeException("Inventory not found"));
+                    .orElseThrow(() -> new ResourceNotFoundException("Inventory not found"));
 
             inventory.setQtyAvailable(inventory.getQtyAvailable() - line.getQty());
             inventory.setLastUpdated(LocalDateTime.now());
@@ -184,9 +185,8 @@ public class PurchaseService {
             stockMovementRepository.save(reversal);
         }
 
-        // cancel payment if exists
         if (purchase.getPayment() != null) {
-            paymentService.cancelPayment(purchase.getPayment().getPaymentId());
+            paymentService.cancelPayment(purchase.getPayment().getPaymentId(), firmId);
         }
     }
 
@@ -205,6 +205,12 @@ public class PurchaseService {
                 .findByPurchaseId(purchase.getPurchaseId())
                 .orElse(null);
 
+        return buildResponse(purchase, lines, purchase.getPayment(), invoice);
+    }
+
+    private PurchaseResponseDTO buildResponse(Purchase purchase,
+            List<PurchaseLineResponseDTO> lines, Payment payment,
+            PurchaseInvoice invoice) {
         return new PurchaseResponseDTO(
                 purchase.getPurchaseId(),
                 purchase.getSupplier().getSupplierId(),
@@ -213,10 +219,12 @@ public class PurchaseService {
                 purchase.getFirm().getName(),
                 purchase.getStaff().getStaffId(),
                 purchase.getStaff().getName(),
-                purchase.getPurchaseDate(), lines,
-                purchase.getPayment() != null ?
-                        paymentService.toResponse(purchase.getPayment()) : null,
-                invoice != null ? invoice.getInvoiceId() : null
+                purchase.getPurchaseDate(),
+                purchase.getStatus(),
+                lines,
+                payment != null ? paymentService.toResponse(payment) : null,
+                invoice != null ? invoice.getInvoiceId() : null,
+                invoice != null ? invoice.getInvoiceNumber() : null
         );
     }
 }

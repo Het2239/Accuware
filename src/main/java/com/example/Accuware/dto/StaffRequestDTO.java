@@ -17,4 +17,5 @@ public class StaffRequestDTO {
     private String username;
     @NotBlank(message = "Password is required")
     private String password;         // plain text in — gets hashed in service
+    private String role = "STAFF";  // defaults to STAFF, admin sets ADMIN
 }

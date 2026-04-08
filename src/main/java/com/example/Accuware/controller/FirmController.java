@@ -3,6 +3,7 @@ package com.example.Accuware.controller;
 import com.example.Accuware.dto.FirmRequestDTO;
 import com.example.Accuware.dto.FirmResponseDTO;
 import com.example.Accuware.service.FirmService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -18,14 +19,15 @@ public class FirmController {
     private final FirmService firmService;
 
     @PostMapping
-    public ResponseEntity<FirmResponseDTO> add(@RequestBody FirmRequestDTO dto) {
+    public ResponseEntity<FirmResponseDTO> add(
+            @Valid @RequestBody FirmRequestDTO dto) {
         return ResponseEntity.ok(firmService.addFirm(dto));
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<FirmResponseDTO> update(
             @PathVariable Integer id,
-            @RequestBody FirmRequestDTO dto) {
+            @Valid @RequestBody FirmRequestDTO dto) {
         return ResponseEntity.ok(firmService.updateFirm(id, dto));
     }
 

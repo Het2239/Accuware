@@ -15,5 +15,6 @@ public class StaffResponseDTO {
     private LocalDate dob;
     private String email;
     private String username;
+    private String role;
     // password_hash intentionally excluded
 }

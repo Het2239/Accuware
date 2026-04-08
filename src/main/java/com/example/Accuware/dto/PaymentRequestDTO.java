@@ -1,6 +1,7 @@
 package com.example.Accuware.dto;
 
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -10,7 +11,7 @@ import java.util.List;
 // dto/PaymentRequestDTO.java
 @Data
 public class PaymentRequestDTO {
-    @NotNull
+    @NotNull @Positive(message = "Total amount must be greater than zero")
     private BigDecimal totalAmount;
     @NotNull
     private String paymentMode;        // full / installment

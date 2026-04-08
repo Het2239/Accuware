@@ -7,6 +7,7 @@ import com.example.Accuware.entity.Staff;
 import com.example.Accuware.repository.StaffFirmRepository;
 import com.example.Accuware.repository.StaffRepository;
 import com.example.Accuware.security.JwtUtil;
+import com.example.Accuware.exception.UnauthorizedAccessException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -25,10 +26,10 @@ public class AuthService {
 
     public LoginResponseDTO login(LoginRequestDTO dto) {
         Staff staff = staffRepository.findByUsername(dto.getUsername())
-                .orElseThrow(() -> new RuntimeException("Invalid username or password"));
+                .orElseThrow(() -> new UnauthorizedAccessException("Invalid username or password"));
 
         if (!passwordEncoder.matches(dto.getPassword(), staff.getPasswordHash())) {
-            throw new RuntimeException("Invalid username or password");
+            throw new UnauthorizedAccessException("Invalid username or password");
         }
 
         String token = jwtUtil.generateToken(
